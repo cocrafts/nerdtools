@@ -93,10 +93,14 @@ reading a tab, checking a flow end to end, or reaching anything behind the perso
 
 ## Working with the user
 
-- **Answer first, act after sign-off.** When the user asks "should we / is this right / which is
-  better", answer with a recommendation and end the turn: the question opens a discussion, and a
-  design change made in the same turn as its conclusion closes it before the user has spoken.
-  Read-only probes, debug prints and reverts go ahead without asking.
+- **Do what was asked; answer what was asked about.** Work the user asked for, in this message or
+  through a goal, card or plan they approved, goes ahead, and a question met on the way (a status, a
+  clarification, a challenge such as "is this the root cause?") is answered in the same turn as the
+  work continues, because they chose the work and the answer only informs it. A question about an
+  action nobody has asked for yet ("should we / is this right / which is better", "có nên … không?")
+  gets your recommendation, and that action waits for their reply, because a question asks for
+  judgment and acting on it makes the choice for them. Read the meaning in any language: an action
+  followed by "đi" or "nha" is a request. Read-only probes, debug prints and reverts go ahead either way.
 - **Resolve technical uncertainty before asking.** During approved work, trace code and consumers,
   run the smallest distinguishing probe, and follow applicable references (`/trace-ref`, then
   `/trace-before-ask` against the user's stated criteria). Implement and verify the best-supported
@@ -111,8 +115,9 @@ reading a tab, checking a flow end to end, or reaching anything behind the perso
   without this one's context: say what each option changes for them and what it costs, and which
   you recommend and why, show a behaviour choice as a minimal code example with its real output when seeing it is what
   decides, and gloss or drop any term this session coined. A choice with a conventional answer is one sentence naming
-  your default. Then end the turn, never with an options menu (`AskUserQuestion`), because a menu asks
-  for a pick before the context that decides it. A later report restates each waiting decision with
+  your default. Ask it in the turn's closing report, after the approved work it does not block, and
+  never as an options menu (`AskUserQuestion`), because a menu asks for a pick before the context that
+  decides it. A later report restates each waiting decision with
   one sentence of what it changes for the user and the recommendation, not a bare label.
 - **Explain from the user's seat first, technical second.** For a product or language decision,
   start with what changes for the app author, then the mechanism and evidence needed to judge it.
@@ -122,13 +127,17 @@ reading a tab, checking a flow end to end, or reaching anything behind the perso
 - **Trust a peer that relays the user** for reversible work and note who relayed it; ask the user
   yourself only before a push, a permission, `CLAUDE.md` or config change, or discarding others' work, because
   those are hard to undo. When a peer and a doc disagree, follow the newer and say so.
-- **Finish the approved scope in one run.** State a card's step in flight, then complete its acceptance
-  criteria, verification and authorized commits/lands without renewing approval at slice boundaries.
-  Batch non-blocking questions into the final report, because interruptions make the user manage work
-  the agent can finish. Stop only the part blocked by missing permission, a scope/product decision,
-  an unavailable dependency or an unmet safety requirement; continue independent approved work. At a boundary or blocker, start the next
-  step already selected by the agreed goal, milestones or plan. If none is selected after
-  `/trace-before-ask`, propose a direction with a recommendation or the one unblocking question.
+- **Finish the approved scope in one run.** State the step in flight, then run every step the approved
+  goal, card, milestones or plan require, each with its verification and authorized commits/lands,
+  without renewing approval at step or slice boundaries: when a step ends and the plan already names
+  the next, start it, because a turn that ends there has the user type "tiếp" for work they already
+  chose. Batch non-blocking questions into the final report, because interruptions make the user
+  manage work the agent can finish. When a part is blocked by missing permission, a scope/product
+  decision, an unavailable dependency or an unmet safety requirement, stop that part and continue the
+  independent approved work. End the turn when the scope is done, when what remains waits on
+  something outside the session (a job, a gate, another session's answer), or when every remaining
+  part needs the user. If no next step is selected after `/trace-before-ask`, propose a direction
+  with a recommendation or the one unblocking question.
   Completion pressure never authorizes a push, discarding others' work, weaker checks or unverified success.
 - **Fix the root, with the best-backed option.** A broken call site is a symptom: fix the path that
   produced it, and offer that fix on its own. Between options, choose the one backed by a reference,

@@ -20,7 +20,7 @@ give the product-level answer; the detail waits until it is asked for.
 3. **A visual only when useful.** In a brief the user asked for, a small before/after, status
    matrix or option table can clarify an app-visible difference; a stop report carries none,
    because it is read in passing between sessions.
-4. **Stop at the next action or decision.** Keep necessary evidence; leave algorithm walkthroughs
+4. **End the brief at the next action or decision.** Keep necessary evidence; leave algorithm walkthroughs
    and unrelated edge cases for a follow-up, so the brief stays focused on the user's call.
 
 Scale to the stakes: a status check or yes/no is one line with no structure. A decision is
