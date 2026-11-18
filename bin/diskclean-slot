@@ -76,6 +76,7 @@ skipped() {
     echo "card has a gate/land in flight"; return; fi
 }
 
+build='^(msc[^ ]*|zig|clang|clang\+\+|cc|ld|ar|gate|make|ninja|xcrun|xcodebuil[a-z]*|bun|vite|esbuild)$'
 refused=0 paths=()
 if [ ${#args[@]} -gt 0 ] || [ ${#deep[@]} -gt 0 ]; then
   for a in "${args[@]+"${args[@]}"}" "${deep[@]+"${deep[@]}"}"; do
@@ -102,8 +103,9 @@ for p in "${paths[@]+"${paths[@]}"}"; do
   why=$(skipped "$w")
   [ -n "$why" ] && { echo "skip $p ($why)"; continue; }
   if [ "$w" != "$last" ] || [ $dry -eq 0 ]; then
-    held=$(nice -n 19 lsof +D "$w" 2>/dev/null | awk 'NR>1{print $1}' | sort -u | tr '\n' ' '); last=$w
+    open=$(nice -n 19 lsof -nP +c0 -F cn +D "$w" 2>/dev/null | awk '/^c/{c=substr($0,2)} /^n/{print c"\t"substr($0,2)}'); last=$w
   fi
+  held=$(printf '%s\n' "$open" | awk -F'\t' -v b="$build" -v d="$p" '$1 ~ b || $2 == d || index($2, d "/") == 1 {print $1}' | sort -u | tr '\n' ' ')
   [ -n "$held" ] && { echo "skip $p (open by: ${held% })"; continue; }
   size=$(nice -n 19 du -sh "$p" 2>/dev/null | cut -f1)
   if [ $dry -eq 1 ]; then echo "would remove $p ($size)"; continue; fi
