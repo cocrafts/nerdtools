@@ -7,7 +7,9 @@ set -uo pipefail
 shopt -s nullglob
 ROOT=$HOME/metascript
 META=$HOME/.metascript
-WT='(\.wt/wt-[^/]+|[a-z0-9]+-wt-[^/]+|neon)'
+# every checkout in the workspace: its out/ caches rebuild from source like a worktree's (the person, 2026-11-23: "cách nào
+# có thể tự build lại thì xóa luôn"); the recompiler main checkout stays refused below
+WT='(\.wt/wt-[^/]+|[a-z0-9][a-z0-9-]*)'
 dry=0 skipfile= deep=() args=() landed=0
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -87,7 +89,8 @@ if [ ${#args[@]} -gt 0 ] || [ ${#deep[@]} -gt 0 ]; then
     p=$(check "$a") && paths+=("$p") || refused=$((refused+1))
   done
 else
-  for w in "$ROOT"/.wt/wt-* "$ROOT"/*-wt-* "$ROOT"/neon; do
+  for w in "$ROOT"/.wt/wt-* "$ROOT"/*; do
+    [ -d "$w" ] && [ "$w" != "$ROOT/recompiler" ] || continue
     [ $landed -eq 1 ] && [ "$w" != "$ROOT/neon" ] && [ -d "$w/out" ] && p=$(check "$w/out" 2>/dev/null) && { paths+=("$p"); continue; }
     for c in "$w"/out/*/.cache "$w"/out/debug/_test_*; do
       p=$(check "$c" 2>/dev/null) && paths+=("$p")
@@ -103,14 +106,16 @@ done
 
 free() { df -g /System/Volumes/Data | awk 'NR==2{print $4}'; }
 [ $dry -eq 1 ] || echo "before: $(free)GB free"
-last=
+last= lt=0
 for p in "${paths[@]+"${paths[@]}"}"; do
   w=$(owner "$p")
   [ -n "$w" ] || { echo "refused: $p (no owning worktree)" >&2; refused=$((refused+1)); continue; }
   why=$(skipped "$w")
   [ -n "$why" ] && { echo "skip $p ($why)"; continue; }
-  if [ "$w" != "$last" ] || [ $dry -eq 0 ]; then
-    open=$(nice -n 19 lsof -nP +c0 -F cn +D "$w" 2>/dev/null | awk '/^c/{c=substr($0,2)} /^n/{print c"\t"substr($0,2)}'); last=$w
+  # one lsof of a worktree per 30 s, not per path: per path, a sweep of 51 paths ran 13 min while the disk filled (2026-11-22)
+  now=$(date +%s)
+  if [ "$w" != "$last" ] || { [ $dry -eq 0 ] && [ $((now - lt)) -ge 30 ]; }; then
+    open=$(nice -n 19 lsof -nP +c0 -F cn +D "$w" 2>/dev/null | awk '/^c/{c=substr($0,2)} /^n/{print c"\t"substr($0,2)}'); last=$w lt=$now
   fi
   held=$(printf '%s\n' "$open" | awk -F'\t' -v b="$build" -v d="$p" '$1 ~ b || $2 == d || index($2, d "/") == 1 {print $1}' | sort -u | tr '\n' ' ')
   [ -n "$held" ] && { echo "skip $p (open by: ${held% })"; continue; }
