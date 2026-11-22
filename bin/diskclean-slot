@@ -36,6 +36,10 @@ refusal() {
   fi
   if [ "${p#"$ROOT/recompiler/"}" != "$p" ]; then echo "recompiler main checkout"; return; fi
   if [[ $p =~ ^$ROOT/$WT/out/[^/]+/\.cache$ ]]; then return; fi
+  # a build.ms below the worktree root makes its own out/ there (haro-mods src/app/out held 11 GB, 2026-11-22)
+  if [[ $p =~ ^$ROOT/$WT/(([^/]+/)+)out/[^/]+/\.cache$ ]] && [ -f "${p%/out/*/.cache}/build.ms" ]; then
+    case "/${BASH_REMATCH[2]}" in */out/*|*/vendor/*|*/node_modules/*) ;; *) return ;; esac
+  fi
   if [ $landed -eq 1 ] && [[ $p =~ ^($ROOT/(\.wt/wt-[^/]+|[a-z0-9]+-wt-[^/]+))/out$ ]]; then
     local w=${BASH_REMATCH[1]} m
     m=$(git -C "$w" rev-parse -q --verify main || git -C "$w" rev-parse -q --verify master) || { echo "no main branch"; return; }
@@ -87,6 +91,9 @@ else
     [ $landed -eq 1 ] && [ "$w" != "$ROOT/neon" ] && [ -d "$w/out" ] && p=$(check "$w/out" 2>/dev/null) && { paths+=("$p"); continue; }
     for c in "$w"/out/*/.cache "$w"/out/debug/_test_*; do
       p=$(check "$c" 2>/dev/null) && paths+=("$p")
+    done
+    for c in $(find "$w" -mindepth 2 \( -name out -o -name .git -o -name vendor -o -name node_modules \) -prune -o -name build.ms -print 2>/dev/null); do
+      for c in "${c%/build.ms}"/out/*/.cache; do p=$(check "$c" 2>/dev/null) && paths+=("$p"); done
     done
   done
 fi
