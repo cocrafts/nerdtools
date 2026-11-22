@@ -7,15 +7,21 @@
 " Load it from your vimrc, e.g.:
 "   source /path/to/vim-herdr-navigation/editor/vim.vim
 "
-" Only active inside a herdr pane (guards on $HERDR_PANE_ID).
+" Only active inside a herdr or Haro pane (guards on $HERDR_PANE_ID, $HARO_PANE_ID).
 
-if empty($HERDR_PANE_ID)
+let s:in_haro = $TERM_PROGRAM ==# 'Haro' && !empty($HARO_PANE_ID)
+if empty($HERDR_PANE_ID) && !s:in_haro
   finish
 endif
 
 function! s:HerdrFocus(dir) abort
-  let l:herdr = empty($HERDR_BIN_PATH) ? 'herdr' : $HERDR_BIN_PATH
-  call system(shellescape(l:herdr) . ' pane focus --direction ' . a:dir . ' --current')
+  if s:in_haro
+    let l:haro = empty($HARO_SERVER_BIN) ? 'haro-server' : $HARO_SERVER_BIN
+    call system(shellescape(l:haro) . ' focus ' . a:dir . ' --pane ' . $HARO_PANE_ID)
+  else
+    let l:herdr = empty($HERDR_BIN_PATH) ? 'herdr' : $HERDR_BIN_PATH
+    call system(shellescape(l:herdr) . ' pane focus --direction ' . a:dir . ' --current')
+  endif
 endfunction
 
 function! s:Navigate(wincmd, dir) abort

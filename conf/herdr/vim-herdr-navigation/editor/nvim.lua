@@ -1,9 +1,9 @@
 -- vim-herdr-navigation — Neovim side
 --
--- Seamless <C-h/j/k/l> navigation between Neovim splits and herdr panes: move
--- between Neovim splits, and at a split edge hand off to herdr so focus crosses
--- into the neighbouring herdr pane. When not inside herdr it falls back to tmux
--- (if any) or plain wincmd, so a tmux setup keeps working.
+-- Seamless <C-h/j/k/l> navigation between Neovim splits and herdr or Haro panes:
+-- move between Neovim splits, and at a split edge hand off to the terminal so
+-- focus crosses into the neighbouring pane. Outside herdr and Haro it falls back
+-- to tmux (if any) or plain wincmd, so a tmux setup keeps working.
 --
 -- Load it so it wins over other <C-h/j/k/l> mappings (e.g. vim-tmux-navigator).
 -- The simplest reliable way is to drop it in your config's after/plugin dir:
@@ -17,8 +17,16 @@ local function nav(wincmd, dir)
   if vim.api.nvim_get_current_win() ~= prev then
     return -- moved within Neovim
   end
-  -- At a split edge: cross into the surrounding multiplexer.
-  if vim.env.HERDR_PANE_ID and vim.env.HERDR_PANE_ID ~= "" then
+  -- At a split edge: cross into the surrounding multiplexer. Haro sets
+  -- TERM_PROGRAM in its panes, so a Haro started from a herdr shell still wins
+  -- over the HERDR_* variables it inherited.
+  if vim.env.TERM_PROGRAM == "Haro" and vim.env.HARO_PANE_ID and vim.env.HARO_PANE_ID ~= "" then
+    local haro = vim.env.HARO_SERVER_BIN
+    if haro == nil or haro == "" then
+      haro = "haro-server"
+    end
+    vim.fn.system({ haro, "focus", dir, "--pane", vim.env.HARO_PANE_ID })
+  elseif vim.env.HERDR_PANE_ID and vim.env.HERDR_PANE_ID ~= "" then
     local herdr = vim.env.HERDR_BIN_PATH
     if herdr == nil or herdr == "" then
       herdr = "herdr"

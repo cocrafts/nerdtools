@@ -10,6 +10,10 @@ ported to herdr's CLI.
 `Ctrl+w` closes the focused herdr pane — unless Vim/Neovim is focused, where
 the key is forwarded so Vim keeps its native `Ctrl+w` window commands.
 
+Inside [Haro](https://github.com/metascriptlang/haro) the editor side works the same way: Haro gives
+`Ctrl+h/j/k/l` to a pane whose foreground is Vim/Neovim, and at Vim's edge the editor runs
+`haro-server focus <direction> --pane $HARO_PANE_ID` (`$HARO_SERVER_BIN` names the server).
+
 ## How it works
 
 Two cooperating sides, like `vim-tmux-navigator`:
