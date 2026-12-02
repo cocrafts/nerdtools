@@ -103,6 +103,15 @@
             "timeout": 15
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -n \"$HARO_SERVER_BIN\" ] && \"$HARO_SERVER_BIN\" agent claude --hook || true",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "SessionStart": [
@@ -150,6 +159,15 @@
             "type": "command",
             "command": "[ -x ~/.lightcube/hooks/claude-code-session-start.sh ] && exec ~/.lightcube/hooks/claude-code-session-start.sh || true",
             "timeout": 15
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -n \"$HARO_SERVER_BIN\" ] && \"$HARO_SERVER_BIN\" agent claude --hook || true",
+            "timeout": 10
           }
         ]
       }
