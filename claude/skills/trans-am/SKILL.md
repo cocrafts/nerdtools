@@ -105,10 +105,11 @@ Owned paths: <list>. Do not edit anything else; an edit another path needs goes 
 Read first: <path>/CLAUDE.md, <path>/paper/local.md, ~/metascript/recompiler/docs/LANG-PREFERENCE.md,
 ~/nerdtools/claude/playbooks/comment.md (comments default to zero).
 
-Every step: invoke the `trace-ref` skill and follow it. Reproduce with a minimal .ms in
-/tmp/<lane>/ on the old compiler. Pin the mechanism (emit C). Read the reference the layer
-selects (~/projects/nim/compiler, typescript-go, or paper/ULTRALOCK.md across threads) and cite
-file:line. Check the paper/NIM-REF.md entry. Fix by following the reference. If a part of the
+Every step: invoke the `trace-ref` skill and follow it with its compiler.md. Reproduce with a
+minimal .ms in zprobe/<lane>/ inside your worktree (untracked, never committed; run-remote copies
+only the worktree, so /tmp never reaches the build) on the old compiler. Pin the mechanism (emit
+C). Read the reference the layer selects (~/projects/nim/compiler, typescript-go, or
+paper/ULTRALOCK.md across threads) and cite file:line. Check the paper/NIM-REF.md entry. Fix by following the reference. If a part of the
 fix is one neither Nim nor typescript-go has after reading both, stop that item and report it
 as NEW MECHANISM with the evidence; do not implement it. Never write "Nim" in source,
 comments, docs or commit messages; say "the reference".
@@ -139,8 +140,8 @@ the PID of the process whose command line you started. Never kill by image name
 test lands in their land verdict as a red they did not cause.
 
 Keep each step's trace ledger (the trace-ref skill, §The ledger) at
-~/metascript/.wt/traces/<arc>/<lane>-<step>.md, with every row answered, refuted, needs person or
-unreachable before the step's fix is written.
+~/metascript/.wt/traces/<arc>/<lane>-<step>.md; `python3 ~/nerdtools/claude/tools/trace-ledger.py
+check <ledger>` passes before the step's fix is written.
 
 Final message, 60 lines at most, no narrative. Per step: the ledger path; the commits; the
 reference file:line followed; the pins with one line of red/green evidence each; what you did not verify; proposed
