@@ -70,6 +70,11 @@ Use cto-report to give one self-contained decision brief, short enough to sit in
 4. **One concrete question:** name exactly what approval or product choice unlocks. Approval
    to investigate or prepare a design is not approval to implement that design.
 
+When the trace left several needs-person rows, ask each as trace-ref §The report item 4
+describes (what is settled, what is missing and what was tried, options with the program's
+result, recommendation, what happens on each answer), numbered so one reply answers all,
+because a question missing what is already settled sends the person back into the trace.
+
 Do not open with filenames, stage codes or an unexplained mechanism name. Keep secondary
 cleanup and future gate/land decisions out of the question unless they block this next action.
 If an external dependency rather than a choice blocks progress, name who or what unlocks it;

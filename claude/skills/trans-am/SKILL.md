@@ -138,8 +138,12 @@ the PID of the process whose command line you started. Never kill by image name
 (`taskkill /IM msc.exe`, `pkill msc`): other sessions' gates run the same binary, and a killed
 test lands in their land verdict as a red they did not cause.
 
-Final message, 60 lines at most, no narrative. Per step: the commits; the reference file:line
-followed; the pins with one line of red/green evidence each; what you did not verify; proposed
+Keep each step's trace ledger (the trace-ref skill, §The ledger) at
+~/metascript/.wt/traces/<arc>/<lane>-<step>.md, with every row answered, refuted, needs person or
+unreachable before the step's fix is written.
+
+Final message, 60 lines at most, no narrative. Per step: the ledger path; the commits; the
+reference file:line followed; the pins with one line of red/green evidence each; what you did not verify; proposed
 NIM-REF updates (ID plus the new verdict line); items skipped and why (NEW MECHANISM, needs the
 person, blocked by another lane's path).
 ```
