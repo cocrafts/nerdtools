@@ -36,6 +36,14 @@ Carry a fact in a name, a test or an assertion. Write a code comment only when t
 three-part test in `~/nerdtools/claude/playbooks/comment.md`, and read that playbook before writing
 one; the default is a file without comments.
 
+## Testing — a test runs in seconds
+
+**A test normally finishes in under a minute; one that will take or has taken more than a few minutes is critical:
+report it to the person at once, ask them to decide, and propose the fix.** A slow test is a defect of the test or of the
+choice to run it, never the normal cost of the work, because the person and every session behind them wait on it (the
+person, 2026-12-10: about 30 minutes is already too much, hours are unacceptable waste). Before choosing, running or
+waiting on a check, read `~/nerdtools/claude/playbooks/testing.md`.
+
 ## Documentation — `docs/`, READMEs, design notes
 
 **Source code is the truth: a doc owns only what the code cannot say about itself, and points
