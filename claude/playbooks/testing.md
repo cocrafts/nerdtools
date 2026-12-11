@@ -20,6 +20,25 @@ job ledger, the suite's own timing lines), because an estimate from memory is ho
 Choose the smallest check that settles that decision: the one test or program the change reaches, against a compiler or
 build you already have. When the estimate is past a few minutes, treat it as critical before starting it.
 
+## After a run: the verdict is the check's own exit status
+
+Decide pass or fail from the exit status of the check itself and the verdict lines it printed, because a filter's status
+replaces the check's, a wrapper that runs the command elsewhere passes that status on, and a filter can cut the verdict
+line.
+
+- Run the check as `check > log 2>&1; rc=$?`, filter the log, print `rc=$rc` and end with `exit $rc`, so a wrapper
+  reports the check's status and not the last `echo`'s. When the check runs on another host (a remote runner or `ssh`,
+  which exit with the command's status), redirect the wrapper's whole output to a local file and filter that, because
+  a file left on the host may be evicted, or sit on another host than the next call reaches.
+- Keep every check's verdict line: a short summary is the status, each failing check and the pass count, matched by the
+  runner's per-check pattern, never the last lines of the log, because `tail` and `head` cut exactly those lines.
+- A check passed when its status is 0 and its summary agrees. When the status is not 0, find the line that says what
+  failed before calling it a failure of the code: a refusal by the wrapper, a timeout (124), a kill (137) or a filter
+  that closed early (141 from `head`) says nothing about the code, while a test binary that a signal ended is a failure
+  to trace.
+- When the log lacks one check's verdict, read the kept log, then rerun only that check, because rerunning everything
+  pays again for verdicts already written.
+
 ## When a test is critical
 
 When a check you are about to run, are running or are waiting on will take or has taken more than a few minutes:
