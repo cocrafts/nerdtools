@@ -14,7 +14,8 @@ usage: wt.sh <command> [args]
   context                       print session context for the current worktree: the
                                 handoff at <card root>/handoff/<name>.md if one exists,
                                 moved to handoff/delivered/ once printed, then the card (--without-card preserves handoff/inbox only;
-                                --checked validates the compact checkpoint budget)
+                                --handoff prints only the handoff, --card only the card,
+                                plus the inbox count where the repository has no report of its own)
   land [name|path] [options]    rebase, gate and fast-forward the main checkout
 
 land options:
@@ -50,7 +51,11 @@ WT_CURRENT=$(git -C "$WT_CWD" rev-parse --show-toplevel 2>/dev/null) || {
   esac
   die "not inside a git repository: $WT_CWD"
 }
-WT_MAIN=$(git -C "$WT_CURRENT" worktree list --porcelain 2>/dev/null | awk 'NR == 1 && /^worktree / { print substr($0, 10); exit }')
+WT_MAIN=$(git -C "$WT_CURRENT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+case "$WT_MAIN" in
+  */.git) WT_MAIN=${WT_MAIN%/.git} ;;
+  *) WT_MAIN=$(git -C "$WT_CURRENT" worktree list --porcelain 2>/dev/null | awk 'NR == 1 && /^worktree / { print substr($0, 10); exit }') ;;
+esac
 [ -n "$WT_MAIN" ] || die "cannot find the main checkout"
 WT_BASE=${WT_BASE:-$(git -C "$WT_MAIN" symbolic-ref -q --short HEAD 2>/dev/null)}
 [ -n "$WT_BASE" ] || die "main checkout is detached: $WT_MAIN"
@@ -241,7 +246,7 @@ wt_context_handoff() {
   mkdir -p "$(dirname "$delivered")" && mv -f "$handoff" "$delivered"
 }
 
-cmd_context() {
+wt_context_card() {
   local name card
   if name=$(wt_card_name "$WT_CURRENT"); then
     card=$(wt_card_path "$name")
@@ -252,6 +257,10 @@ cmd_context() {
       printf 'This worktree belongs to card %s and has no card at %s. Write Goal, Done when, and State before the first commit.\n' "$name" "$card"
     fi
   fi
+}
+
+cmd_context() {
+  wt_context_card
   wt_context_inbox
   wt_context_extra "$WT_CURRENT"
 }
@@ -418,18 +427,15 @@ case "$COMMAND" in
   ls) cmd_ls "$@" ;;
   rm) cmd_rm "$@" ;;
   context)
-    if [ "${1:-}" = --without-card ]; then
-      { wt_context_handoff; cmd_context; } | bun "$(dirname "$0")/card-state.ts" strip-context
-    elif [ "${1:-}" = --checked ]; then
-      snapshot=$(cmd_snapshot) || exit $?
-      if [ "$snapshot" = null ]; then
-        wt_context_handoff; cmd_context
-      else
-        { wt_context_handoff; cmd_context; } | bun "$(dirname "$0")/card-state.ts" checked-context "$WT_CURRENT"
-      fi
-    else
-      wt_context_handoff; cmd_context "$@"
-    fi
+    case "${1:-}" in
+      --without-card) { wt_context_handoff; cmd_context; } | bun "$(dirname "$0")/card-state.ts" strip-context ;;
+      --handoff) wt_context_handoff ;;
+      --card)
+        wt_context_card
+        [ -n "${WT_ADAPTER_ACTIVE:-}" ] || wt_context_inbox
+        ;;
+      *) wt_context_handoff; cmd_context "$@" ;;
+    esac
     ;;
   land) cmd_land "$@" ;;
   hook-create) cmd_hook_create ;;

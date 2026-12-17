@@ -103,16 +103,13 @@ export function render(data: Snapshot): string {
 
 function main(args: string[]) {
   const [command, cwd, cardPath] = args;
-  if (command === "strip-context" || command === "checked-context") {
+  if (command === "strip-context") {
     let text = readFileSync(0, "utf8");
     const match = /^Card of this worktree, (.+):\n/m.exec(text);
     if (match) {
       const block = match[0] + readFileSync(match[1], "utf8");
       if (!text.startsWith(block, match.index)) throw new Error("card changed while splitting worktree context");
-      const replacement = command === "checked-context" ? render(snapshot(cwd, match[1])) : "";
-      text = text.slice(0, match.index) + replacement + text.slice(match.index + block.length);
-    } else if (command === "checked-context") {
-      throw new Error("worktree context omitted the applicable card");
+      text = text.slice(0, match.index) + text.slice(match.index + block.length);
     }
     process.stdout.write(text);
     return;

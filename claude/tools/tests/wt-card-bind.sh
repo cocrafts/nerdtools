@@ -23,4 +23,13 @@ out=$(run context)
 grep -qx 'hot state' <<<"$out" || { echo "FAIL: context did not print the handoff"; exit 1; }
 grep -qx '# arc card' <<<"$out" || { echo "FAIL: context did not print the card"; exit 1; }
 [ -f cards/handoff/delivered/arc.md ] || { echo "FAIL: printed handoff not delivered"; exit 1; }
+echo 'next state' > cards/handoff/arc.md
+card=$(run context --card)
+grep -qx '# arc card' <<<"$card" || { echo "FAIL: --card did not print the card"; exit 1; }
+! grep -qx 'next state' <<<"$card" || { echo "FAIL: --card printed the handoff"; exit 1; }
+[ -f cards/handoff/arc.md ] || { echo "FAIL: --card delivered the handoff"; exit 1; }
+handoff=$(run context --handoff)
+grep -qx 'next state' <<<"$handoff" || { echo "FAIL: --handoff did not print the handoff"; exit 1; }
+! grep -qx '# arc card' <<<"$handoff" || { echo "FAIL: --handoff printed the card"; exit 1; }
+[ ! -f cards/handoff/arc.md ] || { echo "FAIL: --handoff left the printed handoff undelivered"; exit 1; }
 echo "PASS wt-card-bind: a worktree off wt/* reaches its card through branch.<b>.wtcard"
