@@ -138,7 +138,12 @@
         "hooks": [
           {
             "type": "command",
-            "command": "~/nerdtools/claude/tools/wt.sh context --checked",
+            "command": "~/nerdtools/claude/tools/wt.sh context --handoff",
+            "timeout": 15
+          },
+          {
+            "type": "command",
+            "command": "~/nerdtools/claude/tools/wt.sh context --card",
             "timeout": 15
           }
         ]
