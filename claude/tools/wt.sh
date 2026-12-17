@@ -6,7 +6,8 @@ usage() {
 usage: wt.sh <command> [args]
 
   new <name> [rev]              create wt/<name>, its linked worktree and card
-  card [name|path]              print a worktree card
+  card [name|path]              print a worktree card; a worktree on wt/<name> uses <name>,
+                                one on another branch uses git config branch.<branch>.wtcard
   snapshot                     JSON card/Git snapshot for an opted-in worktree, else null
   ls                            list linked worktrees and their card goals
   rm <name|path> [--force]      retire a worktree after safety checks
@@ -91,7 +92,7 @@ wt_card_name() {
   branch=$(wt_branch_name "$1") || return 1
   case "$branch" in
     wt/*) printf '%s\n' "${branch#wt/}" ;;
-    *) return 1 ;;
+    *) git -C "$1" config --get "branch.$branch.wtcard" ;;
   esac
 }
 
@@ -198,7 +199,7 @@ cmd_card() {
   else
     path=${target:+$(wt_resolve "$target")}
     path=${path:-$WT_CURRENT}
-    name=$(wt_card_name "$path") || die "card: $path is not on a wt/<name> branch"
+    name=$(wt_card_name "$path") || die "card: $path is not on a wt/<name> branch; bind its branch with git config branch.<branch>.wtcard <name>"
   fi
   card=$(wt_card_path "$name")
   [ -f "$card" ] || die "card: no card at $card"
@@ -248,7 +249,7 @@ cmd_context() {
       printf 'Card of this worktree, %s:\n' "$card"
       cat "$card"
     else
-      printf 'This worktree is on wt/%s and has no card at %s. Write Goal, Done when, and State before the first commit.\n' "$name" "$card"
+      printf 'This worktree belongs to card %s and has no card at %s. Write Goal, Done when, and State before the first commit.\n' "$name" "$card"
     fi
   fi
   wt_context_inbox
