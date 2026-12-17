@@ -95,7 +95,10 @@ the handoff.
    Every question you cannot answer is a hole. Go back to step 3 or 4.
 
 6. **Report.** Three lines at most, then the global git line (it names the card and the handoff
-   as edits outside the repo), then the kickstart line. It carries no prompt:
+   as edits outside the repo), then the kickstart line. It carries no prompt, because the
+   session-start hook prints the handoff and card of any worktree `wt.sh card` resolves. When
+   `wt.sh card` fails here (a branch other than `wt/<name>`), bind it first with
+   `git config branch.<branch>.wtcard <name>`, or the fresh session starts without either:
 
        cd <worktree>; claude
 

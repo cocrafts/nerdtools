@@ -7,6 +7,8 @@ project-level `@` imports cannot reach files outside that project.
 ## Unit of work
 
 A feature or named arc owns one branch `wt/<name>`, one linked worktree, and one card.
+A worktree on any other branch reaches its card through `git config branch.<branch>.wtcard
+<name>`, because `wt.sh` and the session-start hook find a card only from the branch.
 Reuse that worktree across sessions. Sequential steps are commits in it, not new
 worktrees. Create a second worktree only for genuinely concurrent, path-independent work
 or for an unrelated fix that must land separately.
