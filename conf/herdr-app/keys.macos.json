@@ -61,7 +61,7 @@
     "ctrl-j": "my-keys.navdown",
     "ctrl-k": "my-keys.navup",
     "ctrl-l": "my-keys.navright",
-    "ctrl-enter": "pane.zoom",
+    "cmd-enter": "pane.zoom",
     "cmd-e": "layout.toggle:sidebar",
     "cmd-shift-e": "layout.toggle:panel",
     "cmd-shift-i": "my-keys.inbox",
