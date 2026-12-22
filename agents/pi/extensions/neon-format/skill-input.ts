@@ -1,5 +1,6 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { StdinBuffer, isViewportTUI, type TUI } from "@earendil-works/pi-tui";
+import { idleStatusEvent } from "../idle-recap.ts";
 import { AtomicSkillEditor, type SkillDraft } from "./atomic-skill-editor.ts";
 import { SKILL_CHIP_PATTERN, allowsSkillTokens } from "./skill-atoms.ts";
 import { expandSkills, skillPromptDisplay, type SkillSource } from "./skill-submit.ts";
@@ -21,10 +22,19 @@ export function registerSkillInput(pi: ExtensionAPI): () => TUI | undefined {
 	let editor: AtomicSkillEditor | undefined;
 	let terminalFocused = true;
 	let unsubscribeFocus: (() => void) | undefined;
+	let unsubscribeIdleStatus: (() => void) | undefined;
+	let idleStatus = "UNKNOWN";
+	const setIdleStatus = (status: string) => {
+		idleStatus = status;
+		activeTui?.requestRender();
+	};
+	pi.on("agent_start", () => setIdleStatus("UNKNOWN"));
+	pi.on("session_tree", () => setIdleStatus("UNKNOWN"));
 	const prepared = new Map<string, string[]>();
 	pi.registerMarkdownTransformer((markdown, context) => context.messageType === "user" ? skillPromptDisplay(markdown, known) : markdown);
 	pi.on("session_start", (_event, ctx) => {
 		activeTui = undefined;
+		idleStatus = "UNKNOWN";
 		sources = new Map(pi.getCommands().filter(command => command.source === "skill").map(command => {
 			const name = command.name.replace(/^skill:/, "");
 			const path = command.sourceInfo?.path;
@@ -33,6 +43,8 @@ export function registerSkillInput(pi: ExtensionAPI): () => TUI | undefined {
 		}));
 		known = new Set(sources.keys());
 		if (ctx.mode !== "tui") return;
+		unsubscribeIdleStatus?.();
+		unsubscribeIdleStatus = pi.events.on(idleStatusEvent, status => { if (typeof status === "string") setIdleStatus(status); });
 		const draft = ctx.ui.getEditorText();
 		ctx.ui.setEditorComponent((tui, theme, keys) => {
 			activeTui = tui;
@@ -47,7 +59,7 @@ export function registerSkillInput(pi: ExtensionAPI): () => TUI | undefined {
 					}
 					return true;
 				} catch (error) { ctx.ui.notify(error instanceof Error ? error.message : String(error), "error"); return false; }
-			}, error => ctx.ui.notify(error.message, "error"), () => ctx.hasPendingMessages(), () => ctx.sessionManager.getSessionName());
+			}, error => ctx.ui.notify(error.message, "error"), () => ctx.hasPendingMessages(), () => ctx.sessionManager.getSessionName(), () => idleStatus);
 			unsubscribeFocus?.();
 			const input = new StdinBuffer();
 			const onInput = (chunk: string | Buffer) => input.process(chunk);
@@ -86,6 +98,8 @@ export function registerSkillInput(pi: ExtensionAPI): () => TUI | undefined {
 	});
 	pi.on("session_shutdown", (event, ctx) => {
 		activeTui = undefined;
+		unsubscribeIdleStatus?.();
+		unsubscribeIdleStatus = undefined;
 		unsubscribeFocus?.();
 		unsubscribeFocus = undefined;
 		editor?.dispose();

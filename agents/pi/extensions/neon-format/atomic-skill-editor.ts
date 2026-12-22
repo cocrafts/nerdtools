@@ -44,7 +44,7 @@ export class AtomicSkillEditor extends CustomEditor {
 	private terminalFocused = true;
 	private borderStatus?: Parameters<CustomEditor["setWorkingStatusIndicator"]>[0];
 
-	constructor(tui: TUI, theme: EditorTheme, keys: KeybindingsManager, private known: () => ReadonlySet<string>, private palette: () => Theme, private beforeSubmit: (text: string) => boolean = () => true, private reportError: (error: Error) => void = error => { throw error; }, private hasPendingMessages: () => boolean = () => false, private sessionName: () => string | undefined = () => undefined) {
+	constructor(tui: TUI, theme: EditorTheme, keys: KeybindingsManager, private known: () => ReadonlySet<string>, private palette: () => Theme, private beforeSubmit: (text: string) => boolean = () => true, private reportError: (error: Error) => void = error => { throw error; }, private hasPendingMessages: () => boolean = () => false, private sessionName: () => string | undefined = () => undefined, private idleStatus: () => string = () => "") {
 		super(tui, theme, keys, { embedWorkingStatus: true });
 		this.editorKeys = keys;
 		this.editorTheme = theme;
@@ -56,9 +56,12 @@ export class AtomicSkillEditor extends CustomEditor {
 	protected renderTopBorder(width: number, hiddenLineCount: number): string {
 		if (width < 6) return super.renderTopBorder(width, hiddenLineCount);
 		const spinner = stripTerminalSequences(this.borderStatus?.renderSpinnerInBorder(width - 5) ?? "");
-		const nameWidth = Math.max(0, width - 5 - (spinner ? visibleWidth(spinner) + 1 : 0));
+		const textWidth = Math.max(0, width - 5 - (spinner ? visibleWidth(spinner) + 1 : 0));
+		const status = this.borderStatus ? "" : truncateToWidth(this.idleStatus(), textWidth, "…");
+		const nameWidth = Math.max(0, textWidth - (status ? visibleWidth(status) + 3 : 0));
 		const name = truncateToWidth(this.sessionName() ?? "", nameWidth, "…");
-		const text = [name, spinner].filter(Boolean).join(" ");
+		const sessionLabel = [name, status].filter(Boolean).join(" · ");
+		const text = [sessionLabel, spinner].filter(Boolean).join(" ");
 		if (!text) return super.renderTopBorder(width, hiddenLineCount);
 		const label = this.palette().style(` ${text} `, { fg: this.borderStatus ? herdrPaneBorder : "text" });
 		return super.renderTopBorder(width - visibleWidth(label) - 1, hiddenLineCount) + label + this.borderColor("─");

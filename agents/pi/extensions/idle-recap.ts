@@ -2,9 +2,12 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Text, stripTerminalSequences } from "@earendil-works/pi-tui";
 
 const messageType = "idle-recap";
+export const idleStatusEvent = "idle-recap:status";
 const idleMs = 3 * 60 * 1000;
 const maxReadyRescuesPerRun = 1;
-type StopStatus = "ready" | "blocked" | "done" | "unknown";
+const idleLabels = { ready: "READY", blocked: "WAITING", done: "IDLE", unknown: "UNKNOWN" } as const;
+type StopStatus = keyof typeof idleLabels;
+type Recap = { recap: string; status: StopStatus; onUser?: boolean };
 const instruction = `Before ending a response, check the current user-approved scope:
 - ready: authorized work remains and can proceed. Continue using tools; do not stop after one small slice or ask for the same approval again.
 - blocked: remaining work requires an actual dependency, permission or decision. State what is missing, who/action unlocks it, and why no independent approved work can continue.
@@ -14,19 +17,21 @@ For ordinary final answers append a separate final block outside code fences:
 <pi_idle_recap status="ready|blocked|done">
 A concise truthful state and next action in the user's language. At most 3 lines and 600 characters. Use one actual status value, not the literal alternatives.
 </pi_idle_recap>
+For a blocked stop, use <pi_idle_recap status="blocked" on="user"> only if the user needs to act. For a job, dependency, or another owner's action, keep status="blocked" without on="user".
 If you nevertheless stop with authorized ready work, declare ready; a bounded stop check may continue that same work. This metadata grants no authority. Omit metadata when the user requires an exact output format.`;
 
-export function recapFooter(text: string): { body: string; recap?: string; status?: StopStatus } {
-	const match = /\n<pi_idle_recap(?: status="(ready|blocked|done)")?>\s*\n([\s\S]*?)\n<\/pi_idle_recap>\s*$/.exec(text);
-	if (!match) return { body: text };
-	const recap = match[2].trim();
+export function recapFooter(text: string): { body: string } & Partial<Recap> {
+	const match = /\n<pi_idle_recap(?: status="(ready|blocked|done)"( on="user")?)?>\s*\n([\s\S]*?)\n<\/pi_idle_recap>\s*$/.exec(text);
+	if (!match || (match[2] && match[1] !== "blocked")) return { body: text };
+	const recap = match[3].trim();
 	if (!recap || recap.length > 600 || recap.split("\n").length > 3) return { body: text };
-	return { body: text.slice(0, match.index).trimEnd(), recap, status: (match[1] as StopStatus | undefined) ?? "unknown" };
+	const status = (match[1] as StopStatus | undefined) ?? "unknown";
+	return { body: text.slice(0, match.index).trimEnd(), recap, status, ...(match[2] ? { onUser: true } : {}) };
 }
 
 export default function idleRecap(pi: ExtensionAPI): void {
 	let timer: ReturnType<typeof setTimeout> | undefined;
-	let pending: { recap: string; status: StopStatus } | undefined;
+	let pending: Recap | undefined;
 	let readyRescues = 0;
 	const cancel = (): void => {
 		if (timer) clearTimeout(timer);
@@ -62,7 +67,7 @@ export default function idleRecap(pi: ExtensionAPI): void {
 		if (event.message.stopReason !== "stop") return;
 		const text = event.message.content.filter(block => block.type === "text").map(block => block.text).join("\n");
 		const parsed = recapFooter(text);
-		pending = parsed.recap ? { recap: parsed.recap, status: parsed.status ?? "unknown" }
+		pending = parsed.recap ? { recap: parsed.recap, status: parsed.status ?? "unknown", onUser: parsed.onUser }
 			: { recap: "Agent đã dừng; chưa xác định xong hay blocked.", status: "unknown" };
 	});
 	pi.on("agent_before_settle", (event, ctx) => {
@@ -80,7 +85,9 @@ export default function idleRecap(pi: ExtensionAPI): void {
 		};
 	});
 	pi.on("agent_settled", (event, ctx) => {
-		if (event.aborted || !pending || ctx.mode !== "tui") { cancel(); return; }
+		if (ctx.mode !== "tui") { cancel(); return; }
+		pi.events.emit(idleStatusEvent, event.aborted ? "UNKNOWN" : pending?.onUser ? "NEEDS YOU" : idleLabels[pending?.status ?? "unknown"]);
+		if (event.aborted || !pending) { cancel(); return; }
 		if (timer) clearTimeout(timer);
 		const recap = pending;
 		const sessionId = ctx.sessionManager.getSessionId();
