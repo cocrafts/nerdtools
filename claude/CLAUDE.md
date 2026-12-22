@@ -120,13 +120,16 @@ reading a tab, checking a flow end to end, or reaching anything behind the perso
   applicable option. Bring the remaining user-owned choice with traced options and a recommendation.
   Never present an assumption as verified.
 - **Ask a decision so it is answered in one read**, because the user returns from other sessions
-  without this one's context: say what each option changes for them and what it costs, and which
-  you recommend and why, show a behaviour choice as a minimal code example with its real output when seeing it is what
-  decides, and gloss or drop any term this session coined. A choice with a conventional answer is one sentence naming
-  your default. Ask it in the turn's closing report, after the approved work it does not block, and
-  never as an options menu (`AskUserQuestion`), because a menu asks for a pick before the context that
-  decides it. A later report restates each waiting decision with
-  one sentence of what it changes for the user and the recommendation, not a bare label.
+  without this one's context. Open with what the thing is, what it does and where the user meets it; for one
+  they never meet (a branch, a compiler pass), say what it is for in their work. Use their words throughout: a
+  name only the code or this session knows follows in parentheses or is dropped, because a name they do not
+  know gives them nothing to decide on. Then say what each option changes for them and what it costs, and which
+  you recommend and why, and show a behaviour choice as a minimal code example with its real output when seeing
+  it is what decides. A choice with a conventional answer is one sentence: the thing in those words and your
+  default. Ask it in the turn's closing report, after the approved work it does not block, and never as an
+  options menu (`AskUserQuestion`), because a menu asks for a pick before the context that decides it. A later
+  report restates each waiting decision the same way in a sentence or two: the thing, what it changes for the
+  user and the recommendation, because a bare label sends them back to find out what was asked.
 - **Explain from the user's seat first, technical second.** For a product or language decision,
   start with what changes for the app author, then the mechanism and evidence needed to judge it.
   Add a small code example or before/after only when it makes the difference clearer. For a
