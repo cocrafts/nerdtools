@@ -159,13 +159,30 @@ const CONSOLE = "console";
 // which is polled again.
 const refused = new Set<string>();
 
-function usageOf(dir: string): Result<Usage, string> {
+// Claude Code writes <dir>/.credentials.json when the Keychain refuses it (errSecInteractionNotAllowed outside
+// the GUI login session), leaving the Keychain item stale: read both, never the Keychain alone.
+function freshestOauth(dir: string): Result<OauthCreds, string> {
+	const stores: string[] = [];
 	const secret = execFileCapture("/usr/bin/security", ["find-generic-password", "-s", `Claude Code-credentials-${sha8(dir)}`, "-w"]);
-	if (!secret.ok) { return Result.err("not logged in"); }
-	const creds = JSON.parse<Keychain>(secret.value.trim());
-	if (!creds.ok) { return Result.err(`keychain: ${creds.error}`); }
-	if (creds.value.claudeAiOauth === null) { return Result.err(CONSOLE); }
-	const oauth = creds.value.claudeAiOauth as OauthCreds;
+	if (secret.ok) { stores.push(secret.value.trim()); }
+	const file = readFile(`${dir}/.credentials.json`);
+	if (file.ok) { stores.push(file.value); }
+	if (stores.length === 0) { return Result.err("not logged in"); }
+	let best: OauthCreds | null = null;
+	for (let i = 0; i < stores.length; i += 1) {
+		const creds = JSON.parse<Keychain>(stores[i]);
+		if (!creds.ok) { return Result.err(`${secret.ok && i === 0 ? "keychain" : ".credentials.json"}: ${creds.error}`); }
+		const oauth = creds.value.claudeAiOauth;
+		if (oauth === null) { continue; }
+		if (best === null || (oauth as OauthCreds).expiresAt > (best as OauthCreds).expiresAt) { best = oauth; }
+	}
+	return best === null ? Result.err(CONSOLE) : Result.ok(best as OauthCreds);
+}
+
+function usageOf(dir: string): Result<Usage, string> {
+	const creds = freshestOauth(dir);
+	if (!creds.ok) { return Result.err(creds.error); }
+	const oauth = creds.value;
 	const token = oauth.accessToken;
 	if (oauth.expiresAt <= Date.now() || refused.has(token)) { return Result.err(EXPIRED); }
 	const body = execFileCapture("/usr/bin/curl", [
