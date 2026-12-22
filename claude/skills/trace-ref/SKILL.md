@@ -1,6 +1,6 @@
 ---
 name: trace-ref
-description: Trace a question to the bottom against its reference until the session can answer it with certainty — a compiler bug, a design or language-behaviour question, a performance gap, the choice of a model to follow, or a port — in recompiler or any ~/metascript repo. It identifies the reference (Nim, typescript-go, Zig, OpenSSL, Herdr, whatever the person, card or repo names), reads what we already have, runs the behaviour, decides by the criteria, and asks the person only what they own, as numbered one-line questions. Use when the user types /trace-ref (formerly /trace-nim), when a bug needs its root cause, before changing a compiler mechanism, or before asking the person a technical choice.
+description: Trace a question to the bottom against its reference until the session can answer it with certainty — a compiler bug, a design or language-behaviour question, a performance gap, the choice of a model to follow, or a port — in recompiler or any ~/metascript repo. It identifies the reference (Nim, typescript-go, Zig, OpenSSL, Herdr, whatever the person, card or repo names), reads what we already have, runs the behaviour, decides by the criteria, and asks the person only what they own, as numbered questions they can answer without opening the ledger. Use when the user types /trace-ref (formerly /trace-nim), when a bug needs its root cause, before changing a compiler mechanism, or before asking the person a technical choice.
 ---
 
 # Trace Ref
@@ -73,7 +73,9 @@ evidence: read <path>:<line> @<commit>
 - An `open` row adds `next:`; it blocks the report, so work it.
 - A `person` row adds `owner: a|b|c`, `ask:`, `recommend:`, `meanwhile:`, then its options, each
   with what the program or product does under it (a minimal program and its real output when
-  the behaviour decides).
+  the behaviour decides). Write `ask:` for someone who has read neither the ledger nor the code:
+  what the thing is, what it does and where they meet it, then the question, because the report
+  is made from this line and a name from the code leaves them nothing to decide on.
 - An `unreachable` row adds `tried:`, one line per read or run attempted. A missing checkout is
   fetched and a cost is paid, so neither makes a row unreachable. It is reported under "not
   verified", and goes to the person only when they hold the missing access.
@@ -148,14 +150,19 @@ The detail lives in the ledger, so the report fits the person's ~150-word read (
    HEAD build and green on the candidate; the reference's pass read at `file:line @commit`").
 2. **The fix** and what it does not reach; when the request included doing it, say it proceeds
    and do it, because the trace informs the approved work rather than pausing it.
-3. **Questions**, from the checker's output, one line each: the question, the recommended answer,
-   what continues meanwhile, the ledger row holding the options. Numbered so one reply answers all.
+3. **Questions**, one per person row, numbered so one reply answers all, each written as global
+   `CLAUDE.md` §Working with the user "Ask a decision" says, plus what continues meanwhile. Bring
+   what each option gives and costs them out of the row into the question, because the person
+   answers from the report and does not open the ledger. When space runs short, shorten the answer
+   before a question: the answer's detail is in the ledger, a question's is nowhere else they look.
 4. **Not verified**, and the ledger path. A recompiler fix closes with the workspace close line.
 
 ## A repeat invocation
 
-A second `/trace-ref` on the same question means the answer did not satisfy. Read the person's
-words as naming a source the trace missed; reopen every unreachable row and every person row
+When the person asks what the thing is or for its context ("là gì", "hỏi có đầu có đuôi, full
+context"), the question failed, not the trace: write it again as §The report says, from their seat.
+Otherwise a second `/trace-ref` on the same question means the answer did not satisfy. Read the
+person's words as naming a source the trace missed; reopen every unreachable row and every person row
 whose question is technical; add a new other explanation and its prediction; report what changed
 from the previous answer. Reprinting the previous answer is the failure the person complained of.
 
