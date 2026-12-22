@@ -11,6 +11,47 @@
 -- or source it from your config after plugins load:
 --   dofile("/path/to/vim-herdr-navigation/editor/nvim.lua")
 
+local function resolve_haro_server()
+  local canonical = vim.fn.expand("~/.haro/bin/haro-server")
+  if vim.fn.executable(canonical) == 1 then
+    return canonical
+  end
+  local injected = vim.env.HARO_SERVER_BIN
+  if injected and injected ~= "" and vim.fn.executable(injected) == 1 then
+    return injected
+  end
+  if vim.fn.executable("haro-server") == 1 then
+    return "haro-server"
+  end
+  local server_root = vim.fn.expand("~/.haro/server")
+  local handle = vim.uv.fs_scandir(server_root)
+  if handle then
+    local candidates = {}
+    while true do
+      local name, ftype = vim.uv.fs_scandir_next(handle)
+      if not name then
+        break
+      end
+      if ftype == "directory" then
+        local bin = server_root .. "/" .. name .. "/haro-server"
+        if vim.fn.executable(bin) == 1 then
+          local stat = vim.uv.fs_stat(server_root .. "/" .. name)
+          if stat then
+            candidates[#candidates + 1] = { path = bin, mtime = stat.mtime.sec }
+          end
+        end
+      end
+    end
+    if #candidates > 0 then
+      table.sort(candidates, function(a, b)
+        return a.mtime > b.mtime
+      end)
+      return candidates[1].path
+    end
+  end
+  return nil
+end
+
 local function nav(wincmd, dir)
   local prev = vim.api.nvim_get_current_win()
   vim.cmd("wincmd " .. wincmd)
@@ -21,9 +62,13 @@ local function nav(wincmd, dir)
   -- TERM_PROGRAM in its panes, so a Haro started from a herdr shell still wins
   -- over the HERDR_* variables it inherited.
   if vim.env.TERM_PROGRAM == "Haro" and vim.env.HARO_PANE_ID and vim.env.HARO_PANE_ID ~= "" then
-    local haro = vim.env.HARO_SERVER_BIN
-    if haro == nil or haro == "" then
-      haro = "haro-server"
+    local haro = resolve_haro_server()
+    if not haro then
+      vim.notify(
+        "haro-server not found; install Haro or set HARO_SERVER_BIN",
+        vim.log.levels.WARN
+      )
+      return
     end
     vim.fn.system({ haro, "focus", dir, "--pane", vim.env.HARO_PANE_ID })
   elseif vim.env.HERDR_PANE_ID and vim.env.HERDR_PANE_ID ~= "" then
