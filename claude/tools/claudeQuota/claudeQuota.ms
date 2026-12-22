@@ -1,5 +1,5 @@
-import { execFileCapture, env, argv } from "std/process";
-import { writeStdout } from "std/io";
+import { execFileCapture, env, argv, exit } from "std/process";
+import { writeStdout, readBytes, stdinHasData, stdinDisableBuffering } from "std/io";
 import { readFile } from "std/fs";
 import { terminalHost } from "../../../../metascript/neon/src/platform/terminal/host";
 import { paintNode, cells } from "../../../../metascript/neon/src/platform/terminal/paint";
@@ -8,6 +8,7 @@ import { TerminalNode } from "../../../../metascript/neon/src/platform/terminal/
 @include("./self.h");
 @compile("./self.c");
 extern function clqSelf(out buf: Span<float64>): int32;
+extern function clqKeys(): int32;
 
 const PROFILES = 6;
 const WARN_PCT = 70;
@@ -53,12 +54,12 @@ interface Segment {
 	dim: boolean;
 }
 
-// A row's quota is two columns (hourly, weekly) or one error spanning both.
+// A row keeps the usage it fetched, so its countdowns can be redrawn every minute without fetching again.
 interface Row {
-	quota: string[];
+	usage: Usage | null;
+	error: string;
 	name: string;
 	browser: string;
-	week: Window | null;
 }
 
 interface Frame {
@@ -204,13 +205,24 @@ function usageOf(dir: string): Result<Usage, string> {
 	return Result.ok(usage.value);
 }
 
-function row(dir: string, nowMs: number): Row {
+function row(dir: string): Row {
 	const label = labelOf(dir).split("\t");
 	const usage = usageOf(dir);
-	const quota = usage.ok
-		? [paintAll(windowSegments(usage.value.five_hour, nowMs)), paintAll(windowSegments(usage.value.seven_day, nowMs))]
-		: [paintSegment({ text: usage.error, color: usage.error === EXPIRED || usage.error === CONSOLE ? "gray" : "red", dim: false })];
-	return { quota, name: label[0], browser: label.length > 1 ? label[1] : "", week: usage.ok ? usage.value.seven_day : null };
+	return {
+		usage: usage.ok ? usage.value : null,
+		error: usage.ok ? "" : usage.error,
+		name: label[0],
+		browser: label.length > 1 ? label[1] : "",
+	};
+}
+
+// Two columns (hourly, weekly), or one error spanning both.
+function quotaOf(r: Row, nowMs: number): string[] {
+	if (r.usage === null) {
+		return [paintSegment({ text: r.error, color: r.error === EXPIRED || r.error === CONSOLE ? "gray" : "red", dim: false })];
+	}
+	const u = r.usage as Usage;
+	return [paintAll(windowSegments(u.five_hour, nowMs)), paintAll(windowSegments(u.seven_day, nowMs))];
 }
 
 function pad(s: string, width: int32): string {
@@ -237,8 +249,9 @@ function paceOf(rows: Row[], nowMs: number): string {
 	let used: number = 0;
 	let elapsed: number = 0;
 	for (const r of rows) {
-		if (r.week === null || (r.week as Window).resets_at === null) { continue; }
-		const w = r.week as Window;
+		if (r.usage === null || (r.usage as Usage).seven_day === null) { continue; }
+		const w = (r.usage as Usage).seven_day as Window;
+		if (w.resets_at === null) { continue; }
 		const left = (utcMs(w.resets_at as string) - nowMs) / WEEK_MS;
 		used += w.utilization / 100;
 		elapsed += Math.min(1, Math.max(0, 1 - left));
@@ -248,16 +261,21 @@ function paceOf(rows: Row[], nowMs: number): string {
 	return paintAll([{ text: "pace ", color: "", dim: true }, { text: `${pace}%`, color: pace >= 100 ? "red" : "", dim: false }]);
 }
 
-function frame(home: string): Frame {
-	const nowMs = Date.now();
+function fetchRows(home: string): Row[] {
 	const rows: Row[] = [];
-	for (let i = 1; i <= PROFILES; i += 1) { rows.push(row(`${home}/.claude-${i}`, nowMs)); }
+	for (let i = 1; i <= PROFILES; i += 1) { rows.push(row(`${home}/.claude-${i}`)); }
+	return rows;
+}
+
+function frame(rows: Row[], nowMs: number): Frame {
+	const quotas: string[][] = [];
+	for (const r of rows) { quotas.push(quotaOf(r, nowMs)); }
 	let hourly: int32 = QUOTA_COL;
 	let weekly: int32 = QUOTA_COL;
-	for (const r of rows) {
-		if (r.quota.length === 2) {
-			hourly = Math.max(hourly, cells(r.quota[0]));
-			weekly = Math.max(weekly, cells(r.quota[1]));
+	for (const quota of quotas) {
+		if (quota.length === 2) {
+			hourly = Math.max(hourly, cells(quota[0]));
+			weekly = Math.max(weekly, cells(quota[1]));
 		}
 	}
 	const quotaWidth = hourly + GAP + weekly;
@@ -265,7 +283,8 @@ function frame(home: string): Frame {
 	let width = 0;
 	for (let i = 0; i < rows.length; i += 1) {
 		const r = rows[i];
-		const q = r.quota.length === 2 ? pad(r.quota[0], hourly + GAP) + pad(r.quota[1], weekly) : pad(r.quota[0], quotaWidth);
+		const quota = quotas[i];
+		const q = quota.length === 2 ? pad(quota[0], hourly + GAP) + pad(quota[1], weekly) : pad(quota[0], quotaWidth);
 		const left = `cl${i + 1}` + " ".repeat(GAP) + q + " ".repeat(GAP) + r.name;
 		lefts.push(left);
 		width = Math.max(width, cells(left) + GAP + cells(r.browser));
@@ -305,6 +324,8 @@ function untilNext(ms: number): string {
 // Kept in a function: on C, closures over a top-level block's let do not share it (compiler inbox card
 // 2026-10-19-a-closure-env-is-null-when-a-block-local-is-first-captured-in-an-arm-not-taken.md).
 function watch(home: string, every: number): void {
+	const keys = clqKeys() === 0;
+	if (keys) { stdinDisableBuffering(); }
 	let drawn = 0;
 	let nextAt: number = 0;
 	let lastCpuNs: float64 = sampleSelf()[0];
@@ -317,31 +338,47 @@ function watch(home: string, every: number): void {
 		const cpu = now > lastAt ? 100 * (self[0] - lastCpuNs) / ((now - lastAt) * 1000000) : 0;
 		lastCpuNs = self[0];
 		lastAt = now;
-		const text = `${untilNext(nextAt - now)} · cpu ${cpu.toFixed(1)}% · ram ${(self[1] / 1048576).toFixed(1)}MB`;
+		const text = `${untilNext(nextAt - now)} · cpu ${cpu.toFixed(1)}% · ram ${(self[1] / 1048576).toFixed(1)}MB${keys ? " · q quit" : ""}`;
 		return withRight(paintSegment({ text, color: "", dim: true }), average, width);
 	};
-	const refresh = (): void => {
-		const f = frame(home);
+	let rows: Row[] = [];
+	let minute: number = 0;
+	const draw = (): void => {
+		const now = Date.now();
+		minute = Math.floor(now / 60000);
+		const f = frame(rows, now);
 		const lines = f.lines;
 		width = f.width;
 		average = f.average;
-		nextAt = Date.now() + every;
 		lines.push(footer());
 		let out = drawn > 0 ? `\x1b[${drawn}A` : "";
 		for (const l of lines) { out += `\x1b[2K${l}\n`; }
 		writeStdout(out);
 		drawn = lines.length;
 	};
+	const refresh = (): void => {
+		rows = fetchRows(home);
+		nextAt = Date.now() + every;
+		draw();
+	};
 	refresh();
 	setInterval((): void => {
-		if (Date.now() >= nextAt) { refresh(); } else { writeStdout(`\x1b[1A\x1b[2K${footer()}\n`); }
+		while (keys && stdinHasData()) {
+			const key = readBytes(1).toString();
+			if (key === "") { break; }
+			if (key === "q") { exit(0); }
+		}
+		const now = Date.now();
+		if (now >= nextAt) { refresh(); }
+		else if (Math.floor(now / 60000) !== minute) { draw(); }
+		else { writeStdout(`\x1b[1A\x1b[2K${footer()}\n`); }
 	}, 1000);
 }
 
 const home = env.get("HOME");
 const arg = argv.length > 1 ? argv[1] : "5m";
 if (arg === "--once") {
-	const f = frame(home);
+	const f = frame(fetchRows(home), Date.now());
 	for (const l of f.lines) { console.log(l); }
 	if (f.average !== "") { console.log(withRight("", f.average, f.width)); }
 } else {
