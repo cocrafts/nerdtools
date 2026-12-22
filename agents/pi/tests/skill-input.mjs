@@ -67,8 +67,12 @@ try {
 	assert.equal(editor.onChange, defaultEditor.onChange);
 	sessionName = "Tên session 長い名前";
 	const top = (width = 80) => editor.render(width)[0];
-	assert.ok(plain(top()).endsWith(` ${sessionName} ─`), "Session name must sit at the top right of input");
-	assert.ok(top().includes(themeModule.theme.style(` ${sessionName} `, { fg: "text" })), "Idle session name uses normal white text");
+	assert.ok(plain(top()).endsWith(` ${sessionName} · UNKNOWN ─`), "An unclassified session has not verified completion");
+	events.emit("idle-recap:status", "IDLE");
+	assert.ok(top().includes(themeModule.theme.style(` ${sessionName} · IDLE `, { fg: "text" })), "Status follows the session name on the input border");
+	events.emit("idle-recap:status", "WAITING");
+	assert.ok(plain(top()).endsWith(` ${sessionName} · WAITING ─`));
+	assert.ok(plain(top(19)).endsWith(" WAITING ─"), "Prefer retaining the status when the session name is long");
 	const { WorkingStatusIndicator } = await import(pathToFileURL(join(root, "dist/modes/interactive/components/status-indicator.js")).href);
 	const working = new WorkingStatusIndicator(fakeTui, "Working…");
 	try {
@@ -88,8 +92,13 @@ try {
 		InteractiveMode.prototype.setEditorWorkingStatusIndicator.call(mode, undefined);
 	}
 	sessionName = "Renamed session";
-	assert.ok(plain(top()).endsWith(` ${sessionName} ─`), "Rename must be reflected without recreating the editor");
-	assert.ok(top().includes(themeModule.theme.style(` ${sessionName} `, { fg: "text" })), "After work ends, spinner disappears and name becomes white");
+	events.emit("idle-recap:status", "NEEDS YOU");
+	assert.ok(plain(top()).endsWith(` ${sessionName} · NEEDS YOU ─`), "Rename must not persist the transient status as part of the name");
+	handlers.get("agent_start")();
+	assert.ok(plain(top()).endsWith(` ${sessionName} · UNKNOWN ─`), "A new turn must not inherit the previous stop status");
+	events.emit("idle-recap:status", "WAITING");
+	handlers.get("session_tree")();
+	assert.ok(top().includes(themeModule.theme.style(` ${sessionName} · UNKNOWN `, { fg: "text" })), "A different branch must not inherit the previous stop status");
 	sessionName = undefined;
 	assert.equal(editor.actionHandlers.get("app.model.cycleForward"), defaultEditor.actionHandlers.get("app.model.cycleForward"));
 	for (const text of ["", "abc", "/skill:trace-ref", "ab\ncd"]) {
@@ -206,9 +215,12 @@ try {
 	assert.ok(editor.getText().startsWith("[Paste #"));
 	assert.equal(editor.getExpandedText().trim(), longPaste.trim());
 	const saved = editor.getDraft();
+	events.emit("idle-recap:status", "WAITING");
 	await handlers.get("session_shutdown")({ reason: "reload" }, ctx);
 	assert.equal(mode.editor, defaultEditor);
+	assert.equal(bus.listenerCount("idle-recap:status"), 0);
 	register(); await handlers.get("session_start")({}, ctx); editor = mode.editor;
+	assert.ok(plain(top()).endsWith(" UNKNOWN ─"), "A new runtime starts without a stale stop label");
 	assert.deepEqual(editor.getDraft(), saved);
 	editor.handleInput(`\x1b[200~${longPaste}second\x1b[201~`);
 	assert.ok(editor.getExpandedText().includes("second"));
@@ -277,5 +289,8 @@ try {
 			assert.deepEqual(atomic.getCursor(), native.getCursor(), JSON.stringify({ text, steps, input }));
 		}
 	}
-} finally { rmSync(scratch, { recursive: true, force: true }); }
-console.log("PASS: native Pi editor factory/callbacks; inline/multiple atoms; autocomplete/typing/paste; whole-chip Backspace/undo; wrap 1–120, cursor/mouse/theme; canonical submit + native skill blocks; history/kill/yank/app keys; plain typing skips autocomplete; pending popup stays stable, stale results discarded; provider triggers/explicit Tab preserved; reload preserves opaque paste; missing source blocks submission.");
+} finally {
+	await handlers?.get("session_shutdown")?.({ reason: "quit" }, ctx);
+	rmSync(scratch, { recursive: true, force: true });
+}
+console.log("PASS: input-border wait state and lifecycle; native Pi editor factory/callbacks; inline/multiple atoms; autocomplete/typing/paste; whole-chip Backspace/undo; wrap 1–120, cursor/mouse/theme; canonical submit + native skill blocks; history/kill/yank/app keys; plain typing skips autocomplete; pending popup stays stable, stale results discarded; provider triggers/explicit Tab preserved; reload preserves opaque paste; missing source blocks submission.");

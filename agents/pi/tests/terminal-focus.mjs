@@ -71,7 +71,11 @@ const focused = () => {
 	assert.ok(mode.editor.render(80).join("\n").includes(tui.CURSOR_MARKER));
 	if (hardwareCursor) assert.ok(output.includes("\x1b[?25h"), "Hardware mode must show the terminal cursor");
 	const rows = mode.editor.render(80);
-	for (const row of [rows[0], rows.at(-1)]) assert.equal(row, themeModule.theme.style(tui.stripTerminalSequences(row), { fg: tui.parseColor("#89b4fa") }), "Focused input border must match Herdr blue");
+	const blue = text => themeModule.theme.style(text, { fg: tui.parseColor("#89b4fa") });
+	const label = " UNKNOWN ";
+	const [left, right] = tui.stripTerminalSequences(rows[0]).split(label);
+	assert.equal(rows[0], blue(left) + themeModule.theme.style(label, { fg: "text" }) + blue(right), "Focused top border stays Herdr blue around the idle label");
+	assert.equal(rows.at(-1), blue(tui.stripTerminalSequences(rows.at(-1))), "Focused bottom border stays Herdr blue");
 };
 const dimmed = () => {
 	for (const row of mode.editor.render(80)) assert.equal(row, themeModule.theme.fg("dim", tui.stripTerminalSequences(row)), "Unfocused input border and all text, including skill chips, must be dim");
